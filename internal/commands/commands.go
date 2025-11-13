@@ -1,7 +1,9 @@
 package commands
 
 import (
+	"encoding/csv"
 	"fmt"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -199,6 +201,111 @@ func (c *Commander) Filter(args []string) error {
 	return nil
 }
 
+// Range filters expenses by date range
+func (c *Commander) Range(args []string) error {
+	if len(args) < 2 {
+		return fmt.Errorf("usage: range <start-date> <end-date> (format: YYYY-MM-DD)")
+	}
+
+	start, err := time.Parse("2006-01-02", args[0])
+	if err != nil {
+		return fmt.Errorf("invalid start date (use YYYY-MM-DD): %w", err)
+	}
+
+	end, err := time.Parse("2006-01-02", args[1])
+	if err != nil {
+		return fmt.Errorf("invalid end date (use YYYY-MM-DD): %w", err)
+	}
+
+	// Set end date to end of day
+	end = end.Add(24*time.Hour - time.Second)
+
+	expenses, err := c.storage.GetByDateRange(start, end)
+	if err != nil {
+		return fmt.Errorf("failed to get expenses: %w", err)
+	}
+
+	if len(expenses) == 0 {
+		fmt.Printf("No expenses found between %s and %s\n", args[0], args[1])
+		return nil
+	}
+
+	// Sort by date (newest first)
+	sort.Slice(expenses, func(i, j int) bool {
+		return expenses[i].Date.After(expenses[j].Date)
+	})
+
+	var total float64
+	fmt.Printf("\n📊 Expenses from %s to %s:\n", args[0], args[1])
+	fmt.Println(strings.Repeat("-", 80))
+	for _, e := range expenses {
+		fmt.Println(e.String())
+		total += e.Amount
+	}
+	fmt.Println(strings.Repeat("-", 80))
+	fmt.Printf("Total: $%.2f\n\n", total)
+
+	return nil
+}
+
+// Export exports expenses to CSV file
+func (c *Commander) Export(args []string) error {
+	filename := "expenses_export.csv"
+	if len(args) > 0 {
+		filename = args[0]
+		if !strings.HasSuffix(filename, ".csv") {
+			filename += ".csv"
+		}
+	}
+
+	expenses, err := c.storage.Load()
+	if err != nil {
+		return fmt.Errorf("failed to load expenses: %w", err)
+	}
+
+	if len(expenses) == 0 {
+		return fmt.Errorf("no expenses to export")
+	}
+
+	// Sort by date (oldest first for export)
+	sort.Slice(expenses, func(i, j int) bool {
+		return expenses[i].Date.Before(expenses[j].Date)
+	})
+
+	// Create CSV file
+	file, err := os.Create(filename)
+	if err != nil {
+		return fmt.Errorf("failed to create file: %w", err)
+	}
+	defer file.Close()
+
+	writer := csv.NewWriter(file)
+	defer writer.Flush()
+
+	// Write header
+	header := []string{"ID", "Date", "Amount", "Category", "Description"}
+	if err := writer.Write(header); err != nil {
+		return fmt.Errorf("failed to write header: %w", err)
+	}
+
+	// Write expenses
+	for _, e := range expenses {
+		record := []string{
+			e.ID,
+			e.Date.Format("2006-01-02 15:04:05"),
+			fmt.Sprintf("%.2f", e.Amount),
+			e.Category,
+			e.Description,
+		}
+		if err := writer.Write(record); err != nil {
+			return fmt.Errorf("failed to write record: %w", err)
+		}
+	}
+
+	fmt.Printf("✓ Exported %d expenses to %s\n", len(expenses), filename)
+	return nil
+}
+
 // PrintHelp displays help information
 func (c *Commander) PrintHelp() {
 	help := `
@@ -214,7 +321,10 @@ COMMANDS:
   summary                                 Show expense summary by category
   categories                              List all categories
   filter <category>                       Filter expenses by category
+  range <start-date> <end-date>           Filter by date range (YYYY-MM-DD)
+  export [filename]                       Export expenses to CSV file
   help                                    Show this help message
+  version                                 Show version information
 
 EXAMPLES:
   expense-tracker add 50.00 groceries "Weekly shopping"
@@ -223,6 +333,8 @@ EXAMPLES:
   expense-tracker delete abc123
   expense-tracker summary
   expense-tracker filter groceries
+  expense-tracker range 2025-01-01 2025-01-31
+  expense-tracker export expenses.csv
 
 For more information, visit: https://github.com/codeforgood-org/go-expense-tracker
 `

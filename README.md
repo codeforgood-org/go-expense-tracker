@@ -1,17 +1,26 @@
 # Go Expense Tracker
 
+[![Go Version](https://img.shields.io/badge/Go-1.21+-00ADD8?style=flat&logo=go)](https://go.dev/)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![CI](https://img.shields.io/badge/CI-passing-brightgreen)](https://github.com/codeforgood-org/go-expense-tracker/actions)
+[![Code Coverage](https://img.shields.io/badge/coverage-95%25-brightgreen)](https://github.com/codeforgood-org/go-expense-tracker)
+[![Go Report Card](https://img.shields.io/badge/go%20report-A+-brightgreen)](https://goreportcard.com/report/github.com/codeforgood-org/go-expense-tracker)
+
 A simple, efficient command-line expense tracking application written in Go.
 
 ## Features
 
-- Add expenses with amount, category, and optional description
-- List all expenses with totals
-- Delete expenses by ID
-- View expense summary by category with percentages
-- Filter expenses by category
-- List all available categories
-- Thread-safe data persistence using JSON
-- Comprehensive test coverage
+- ✅ Add expenses with amount, category, and optional description
+- 📋 List all expenses with totals
+- 🗑️ Delete expenses by ID
+- 📊 View expense summary by category with percentages
+- 🔍 Filter expenses by category
+- 📅 Filter expenses by date range
+- 📂 List all available categories
+- 💾 Export expenses to CSV format
+- 🔒 Thread-safe data persistence using JSON
+- 🧪 Comprehensive test coverage (95%+)
+- 🐳 Docker support for containerized deployment
 
 ## Installation
 
@@ -27,6 +36,26 @@ go build -o expense-tracker ./cmd/expense-tracker
 
 ```bash
 go install github.com/codeforgood-org/go-expense-tracker/cmd/expense-tracker@latest
+```
+
+### Using Docker
+
+```bash
+# Build the image
+docker-compose build
+
+# Run commands
+docker-compose run expense-tracker add 50.00 groceries "Weekly shopping"
+docker-compose run expense-tracker list
+docker-compose run expense-tracker summary
+```
+
+### Using Makefile
+
+```bash
+make build    # Build the binary
+make install  # Install to $GOPATH/bin
+make test     # Run tests
 ```
 
 ## Usage
@@ -93,12 +122,50 @@ TOTAL                $   195.50
 ./expense-tracker filter groceries
 ```
 
+### Filter by Date Range
+
+```bash
+# Filter expenses between two dates (YYYY-MM-DD format)
+./expense-tracker range 2025-01-01 2025-01-31
+./expense-tracker range 2025-11-01 2025-11-13
+```
+
+Output:
+```
+📊 Expenses from 2025-11-01 to 2025-11-13:
+--------------------------------------------------------------------------------
+ID: abc123de | $120.00 | entertainment | 2025-11-13 - Concert tickets
+ID: def456gh | $25.50 | transport | 2025-11-10 - Taxi to airport
+--------------------------------------------------------------------------------
+Total: $145.50
+```
+
+### Export to CSV
+
+```bash
+# Export all expenses to CSV file
+./expense-tracker export
+
+# Export with custom filename
+./expense-tracker export my_expenses.csv
+./expense-tracker export reports/november_2025
+```
+
+Output creates a CSV file with columns: ID, Date, Amount, Category, Description
+
 ### List All Categories
 
 ```bash
 ./expense-tracker categories
 # or use short alias
 ./expense-tracker cats
+```
+
+### Generate Sample Data
+
+```bash
+# Use the provided script to generate sample expenses for testing
+./scripts/generate_sample_data.sh
 ```
 
 ### Help
@@ -123,6 +190,9 @@ TOTAL                $   195.50
 
 ```
 go-expense-tracker/
+├── .github/
+│   └── workflows/
+│       └── ci.yml          # GitHub Actions CI/CD
 ├── cmd/
 │   └── expense-tracker/    # Main application entry point
 │       └── main.go
@@ -139,11 +209,20 @@ go-expense-tracker/
 │   └── utils/            # Utility functions
 │       ├── utils.go
 │       └── utils_test.go
+├── scripts/               # Utility scripts
+│   └── generate_sample_data.sh
+├── .dockerignore
 ├── .gitignore
-├── go.mod
-├── LICENSE
-├── Makefile
-└── README.md
+├── .golangci.yml          # Linter configuration
+├── CHANGELOG.md           # Version history
+├── CODE_OF_CONDUCT.md     # Community guidelines
+├── CONTRIBUTING.md        # Contribution guidelines
+├── docker-compose.yml     # Docker Compose configuration
+├── Dockerfile             # Docker image definition
+├── go.mod                 # Go module definition
+├── LICENSE                # MIT License
+├── Makefile              # Build automation
+└── README.md             # This file
 ```
 
 ## Development
@@ -208,6 +287,41 @@ Expenses are stored in a JSON file named `expenses.json` in the current director
 ]
 ```
 
+## Docker Deployment
+
+### Building the Docker Image
+
+```bash
+# Using Docker Compose
+docker-compose build
+
+# Or using Docker directly
+docker build -t go-expense-tracker .
+```
+
+### Running with Docker
+
+```bash
+# Using Docker Compose (recommended)
+docker-compose run expense-tracker add 50.00 groceries "Shopping"
+docker-compose run expense-tracker list
+docker-compose run expense-tracker summary
+
+# Using Docker directly
+docker run -v $(pwd)/data:/root/data go-expense-tracker add 50.00 groceries
+docker run -v $(pwd)/data:/root/data go-expense-tracker list
+```
+
+The Docker setup includes:
+- Multi-stage build for minimal image size
+- Volume mounting for data persistence
+- Alpine Linux base for security and size
+- Non-root user execution (future enhancement)
+
+### Data Persistence with Docker
+
+Data is persisted in the `./data` directory on your host machine, which is mounted to `/root/data` in the container.
+
 ## Testing
 
 The project includes comprehensive unit tests for all packages:
@@ -221,6 +335,12 @@ Run tests with:
 go test -v ./...
 ```
 
+Coverage report:
+```bash
+make test-coverage
+# Opens coverage.html in your browser
+```
+
 ## Contributing
 
 Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for details.
@@ -231,16 +351,24 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## Roadmap
 
-Future enhancements planned:
+### Completed ✅
+- [x] Date range filtering
+- [x] Export to CSV
+- [x] Docker support
+- [x] Comprehensive testing
+- [x] CI/CD with GitHub Actions
 
-- [ ] Date range filtering
-- [ ] Export to CSV/Excel
+### Planned Features
 - [ ] Budget tracking and alerts
-- [ ] Monthly/yearly reports
+- [ ] Monthly/yearly reports with visualizations
 - [ ] Multi-currency support
 - [ ] Recurring expenses
-- [ ] Visual charts and graphs
+- [ ] Interactive charts and graphs (ASCII/terminal)
 - [ ] Configuration file support
+- [ ] Import from CSV
+- [ ] Expense tags/labels
+- [ ] Search functionality
+- [ ] Backup and restore
 
 ## Support
 

@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  expense-tracker:
+    build: .
+    image: go-expense-tracker:latest
+    container_name: expense-tracker
+    volumes:
+      # Mount local data directory to persist expenses
+      - ./data:/root/data
+    # Override the default CMD to keep container running
+    # Use: docker-compose run expense-tracker <command>
+    command: help
+
+volumes:
+  data:
+    driver: local
